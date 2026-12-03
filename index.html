@@ -1292,7 +1292,7 @@ document.querySelectorAll('#tools [data-f]').forEach(b=>b.addEventListener('clic
 let lowOn=true; function setWalls(v){ lowOn=v; lowWalls.forEach(g=>g.scale.y=v?0.3:1); $('bWalls').setAttribute('aria-pressed',String(v)); }
 $('bWalls').addEventListener('click',()=>setWalls(!lowOn));
 $('bFollow').addEventListener('click',()=>{ follow=!follow; if(follow&&!sel){ follow=false; log('👆 Elegí una personita para seguirla'); } $('bFollow').setAttribute('aria-pressed',String(follow)); if(follow){ goal.dist=Math.min(goal.dist,18); setFloorBtn(null); } });
-$('bNew').addEventListener('click',()=>{ if(confirm('¿Empezar un juego nuevo? Se pierde el progreso guardado.')){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} location.reload(); } });
+let newArm=0; $('bNew').addEventListener('click',()=>{ const b=$('bNew'); if(Date.now()-newArm<4000){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} location.reload(); return; } newArm=Date.now(); b.textContent='¿Seguro? Tocá de nuevo'; log('⚠️ Tocá "Nuevo juego" otra vez para empezar de cero (se pierde el progreso).'); setTimeout(()=>{ if(Date.now()-newArm>=3900) b.textContent='Nuevo juego'; },4000); });
 function openHelp(){ $('help').classList.add('on'); prevSpeed=speed; setSpeed(0); $('bGo').focus(); }
 let prevSpeed=1; function closeHelp(){ $('help').classList.remove('on'); setSpeed(prevSpeed||1); }
 $('bHelp').addEventListener('click',openHelp); $('bGo').addEventListener('click',closeHelp);
