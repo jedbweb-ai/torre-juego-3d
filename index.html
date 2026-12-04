@@ -47,6 +47,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .speeds{display:flex;gap:4px;background:var(--paper2);border-radius:12px;padding:3px}
 .speeds button{border:0;background:none;border-radius:9px;min-width:34px;height:32px;font-weight:700;font-size:13px;color:var(--muted)}
 .speeds button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.sky{border:0;background:var(--paper2);border-radius:12px;height:38px;padding:0 12px;font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap}
 
 /* Felicidad del edificio */
 #bldg{left:14px;top:84px;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600}
@@ -158,6 +159,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   #clkTime{font-size:19px}
   .speeds{margin-left:auto}
   .speeds button{min-width:30px;height:30px}
+  .sky{height:34px;padding:0 7px;font-size:14px;flex:none}
+  .sky span{display:none}
+  .speeds{gap:0;padding:2px}
+  .speeds button{min-width:24px;padding:0 3px;font-size:11px}
+  .clock{flex:none}
   #bldg{left:8px;top:64px;padding:6px 10px}
   #roster{left:8px;right:8px;top:auto;bottom:auto;top:104px;width:auto;height:auto;flex-direction:row;overflow-x:auto;padding:5px;border-radius:14px}
   #roster .ttl{display:none}
@@ -193,6 +199,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
       <button type="button" data-s="2" title="Rápido (2)" aria-label="Rápido">▶▶</button>
       <button type="button" data-s="3" title="Muy rápido (3)" aria-label="Muy rápido">▶▶▶</button>
     </div>
+    <button type="button" id="bSky" class="sky" title="Cambiar entre día, noche y según el reloj (N)">☀️ Día</button>
   </div>
   <div class="hud" id="bldg" title="Promedio de felicidad de todos los vecinos">🏢 Felicidad del edificio <div class="bar"><i id="bldgBar"></i></div><span id="bldgVal">–</span></div>
 
@@ -232,6 +239,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
         <li><b>Tocá a otra personita</b> para charlar, contar un chiste, abrazar… o discutir.</li>
         <li>Sin trabajo no hay plata: <b>buscá empleo</b> en la compu o en el tablón del hall.</li>
         <li>De noche, cuidado con el <b>ruido</b>: los vecinos se quejan.</li>
+        <li>El botón <b>☀️ Día</b> (o la tecla <b>N</b>) cambia la luz entre día, noche y automático según el reloj.</li>
         <li>Arrastrá para girar, rueda o pellizco para acercar. Espacio pausa.</li>
       </ul>
       <button type="button" class="go" id="bGo">¡A jugar!</button>
@@ -1307,8 +1315,18 @@ const SKYS={
   night:{bg:Cc(0x131c33),fog:Cc(0x1a2440),hs:Cc(0x8095c8),hg:Cc(0x1a1f2a),hi:0.2,sc:Cc(0x9db4ff),si:0.2,exp:1.12}
 };
 const SUNV=new THREE.Vector3();
+/* Modo de luz: 'day' (por defecto), 'night' o 'auto' (sigue al reloj). Sólo cambia lo visual. */
+const SKY_KEY='littlepeoples-sky', SKY_MODES=['day','night','auto'], SKY_LBL={day:['☀️','Día'],night:['🌙','Noche'],auto:['🕐','Auto']};
+let skyMode='day'; try{ const v=localStorage.getItem(SKY_KEY); if(SKY_MODES.includes(v)) skyMode=v; }catch(e){}
+function setSky(m){ skyMode=m; const b=$('bSky'); b.innerHTML=SKY_LBL[m][0]+'<span> '+SKY_LBL[m][1]+'</span>'; b.setAttribute('aria-label','Luz: '+SKY_LBL[m][1]); try{ localStorage.setItem(SKY_KEY,m); }catch(e){} }
+setSky(skyMode); $('bSky').addEventListener('click',()=>setSky(SKY_MODES[(SKY_MODES.indexOf(skyMode)+1)%3]));
+addEventListener('keydown',e=>{ if(e.target.closest&&e.target.closest('input,textarea')) return; if(e.key==='n'||e.key==='N') $('bSky').click(); });
+let skyD=-1, skyLast=performance.now();
 function updateLight(){
-  const h=hourOf(); let d; if(h<5.5||h>=20.5) d=1; else if(h<7.5) d=1-(h-5.5)/2; else if(h<18.5) d=0; else d=(h-18.5)/2;
+  const now=performance.now(), dt=Math.min(0.1,(now-skyLast)/1000); skyLast=now;
+  let h=hourOf(), d; if(skyMode==='auto'){ if(h<5.5||h>=20.5) d=1; else if(h<7.5) d=1-(h-5.5)/2; else if(h<18.5) d=0; else d=(h-18.5)/2; } else d=skyMode==='night'?1:0;
+  if(skyD<0) skyD=d; else { const k=skyMode==='auto'?1:Math.min(1,dt*2.5); skyD+=(d-skyD)*k; if(Math.abs(d-skyD)<0.002) skyD=d; } d=skyD;
+  if(skyMode!=='auto') h=d>0.5?0:11.5; // sol alto de día, luna de noche
   const A=d<0.5?SKYS.day:SKYS.dusk, B=d<0.5?SKYS.dusk:SKYS.night, t=d<0.5?d*2:(d-0.5)*2;
   scene.background.copy(A.bg).lerp(B.bg,t); scene.fog.color.copy(A.fog).lerp(B.fog,t);
   hemi.color.copy(A.hs).lerp(B.hs,t); hemi.groundColor.copy(A.hg).lerp(B.hg,t); hemi.intensity=A.hi+(B.hi-A.hi)*t;
